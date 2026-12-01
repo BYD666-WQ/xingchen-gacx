@@ -73,14 +73,14 @@ var common=[
 ['三头中特',function(pr){var c={};pr.slice(0,5).forEach(function(ns){ns.forEach(function(x){var h=hd(x.c);c[h]=(c[h]||0)+1})});var hs=Object.keys(c).sort(function(a,b){return c[b]-c[a]}).slice(0,3);return {t:hs.map(function(x){return x+'头'}).join(' '),hit:function(res){return hs.indexOf(String(hd(res.c)))>=0}}}]
 ];
 var uniq=[
-['七码围城',function(pr){var c=(pr[0]||[]).slice(0,7).map(function(x){return x.c});return {t:c.join(' '),hit:function(res,all){return all.some(function(x){return c.indexOf(x.c)>=0})}}}],
+['七码围城',function(pr){var c=(pr[0]||[]).slice(0,7).map(function(x){return x.c});return {t:c.join(' '),hit:function(res){return c.indexOf(res.c)>=0}}}],
 ['九肖精选',function(pr){var zs=zTop(pr,8,9);return {t:zs.join(''),hit:function(res){return zs.indexOf(res.z)>=0}}}],
 ['特尾双杀',function(pr){var c={};pr.slice(0,5).forEach(function(ns){ns.forEach(function(x){var q=String(Number(x.c)%10);c[q]=(c[q]||0)+1})});var ts=Object.keys(c).sort(function(a,b){return c[a]-c[b]}).slice(0,2);return {t:'杀'+ts.join('尾 ')+'尾',hit:function(res){return ts.indexOf(String(Number(res.c)%10))<0}}}],
 ['波色反打',function(pr){var s=prevS(pr),c=s.color==='红'?'蓝':(s.color==='蓝'?'绿':'红');return {t:c+'波',hit:function(res){return res.color===c}}}],
 ['头尾卡位',function(pr){var s=prevS(pr),h=Math.floor(Number(s.c)/10),q=Number(s.c)%10;return {t:h+'头'+q+'尾',hit:function(res){return Math.floor(Number(res.c)/10)===h&&Number(res.c)%10===q}}}],
 ['合数定位',function(pr){var s=prevS(pr),v=String(s.c).split('').reduce(function(a,b){return a+Number(b)},0);return {t:'合'+v,hit:function(res){return String(res.c).split('').reduce(function(a,b){return a+Number(b)},0)===v}}}],
 ['玄机诗象',function(pr){var s=prevS(pr),x=Number(s.c)||1,lines=['云开见月','金木交辉','海上生明','玉树临风','星火相传','厚土载物','一叶知秋','春水东流'];return {t:lines[(x+2)%8],hit:function(res){return Number(res.c)%8===(x+2)%8}}}],
-['正码围猎',function(pr){var c=(pr[0]||[]).slice(0,6).map(function(x){return x.c});return {t:c.join(' '),hit:function(res,all){return all.some(function(x){return c.indexOf(x.c)>=0})}}}],
+['正码围猎',function(pr){var c=(pr[0]||[]).slice(0,6).map(function(x){return x.c});return {t:c.join(' '),hit:function(res){return c.indexOf(res.c)>=0}}}],
 ['生肖移位',function(pr){var s=prevS(pr),i=ZODIAC_ORDER.indexOf(s.z),z=ZODIAC_ORDER[(i+1)%12];return {t:z,hit:function(res){return res.z===z}}}]
 ,['五肖中特',function(pr){var zs=zTop(pr,5,5);return {t:zs.join(''),hit:function(res){return zs.indexOf(res.z)>=0}}}],
 ['一尾定胆',function(pr){var s=prevS(pr),t=String((Number(s.c)+3)%10);return {t:t+'尾',hit:function(res,all){return all.some(function(x){return String(Number(x.c)%10)===t})}}}],
@@ -90,7 +90,7 @@ var uniq=[
 ['生肖对冲',function(pr){var s=prevS(pr),i=ZODIAC_ORDER.indexOf(s.z),z=ZODIAC_ORDER[(i+6)%12];return {t:z,hit:function(res){return res.z===z}}}],
 ['邻肖跨尾',function(pr){var s=prevS(pr),i=ZODIAC_ORDER.indexOf(s.z),z=ZODIAC_ORDER[(i+1)%12],t=String((Number(s.c)+4)%10);return {t:z+'/'+t+'尾',hit:function(res){return res.z===z||String(Number(res.c)%10)===t}}}],
 ['隔期回补',function(pr){var a=pr[0]||[],b=pr[2]||[],c=a.filter(function(x){return b.some(function(y){return y.c===x.c})});return {t:c.length?c.map(function(x){return x.c}).join(' '):'—',hit:function(res,all){return all.some(function(x){return c.some(function(y){return y.c===x.c})})}}}],
-['四期必开',function(pr){var c=[];pr.slice(0,4).forEach(function(ns){ns.forEach(function(x){if(c.indexOf(x.c)<0)c.push(x.c)})});return {t:c.slice(0,9).join(' '),hit:function(res,all){return all.some(function(x){return c.indexOf(x.c)>=0})}}}]]
+['四期必开',function(pr){var c=[];pr.slice(0,4).forEach(function(ns){ns.forEach(function(x){if(c.indexOf(x.c)<0)c.push(x.c)})});return {t:c.slice(0,9).join(' '),hit:function(res){return c.indexOf(res.c)>=0}}}]]
 
 uniq.push(['平特一肖',function(pr){var s=prevS(pr);return {t:s.z,hit:function(res,all){return all.some(function(x){return x.z===s.z})}}}]);var mainBlocks=[common[6],common[7],common[8],common[5],common[0]],restBlocks=[common[1],common[2],common[3],common[4]].concat(uniq);mainBlocks.forEach(function(x){out.push(pred(x[0],x[1]))});
 function svg(n){var x=Number(n),c=COLORS[pad(x)]==='红'?'#bf3438':(COLORS[pad(x)]==='蓝'?'#2e6b9a':'#2d7554'),z=ZODIAC[pad(x)]||'';return '<svg class="tile-svg" viewBox="0 0 64 36" aria-label="'+pad(x)+' '+z+'"><rect x="1" y="1" width="62" height="34" rx="3" fill="#fff" stroke="'+c+'" stroke-width="2"/><circle cx="18" cy="18" r="12" fill="'+c+'"/><text x="18" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">'+pad(x)+'</text><text x="45" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#333">'+z+'</text></svg>'}
