@@ -83,7 +83,6 @@ var uniq=[
 ['正码围猎',function(pr){var c=(pr[0]||[]).slice(0,6).map(function(x){return x.c});return {t:c.join(' '),hit:function(res){return c.indexOf(res.c)>=0}}}],
 ['生肖移位',function(pr){var s=prevS(pr),i=ZODIAC_ORDER.indexOf(s.z),z=ZODIAC_ORDER[(i+1)%12];return {t:z,hit:function(res){return res.z===z}}}]
 ,['五肖中特',function(pr){var zs=zTop(pr,5,5);return {t:zs.join(''),hit:function(res){return zs.indexOf(res.z)>=0}}}],
-['一尾定胆',function(pr){var s=prevS(pr),t=String((Number(s.c)+3)%10);return {t:t+'尾',hit:function(res,all){return all.some(function(x){return String(Number(x.c)%10)===t})}}}],
 ['二尾定胆',function(pr){var s=prevS(pr),a=String(Number(s.c)%10),b=String((Number(s.c)+2)%10);return {t:a+'尾 '+b+'尾',hit:function(res,all){return all.some(function(x){return [a,b].indexOf(String(Number(x.c)%10))>=0})}}}],
 ['单双二肖',function(pr){var s=prevS(pr),v=Number(s.c)%2?'单':'双',zs=zTop(pr,5,2);return {t:v+'数+'+zs.join(''),hit:function(res){return (Number(res.c)%2?'单':'双')===v||zs.indexOf(res.z)>=0}}}],
 ['大小二肖',function(pr){var s=prevS(pr),v=Number(s.c)>=25?'大':'小',zs=zTop(pr,5,2);return {t:v+'+'+zs.join(''),hit:function(res){return (Number(res.c)>=25?'大':'小')===v&&zs.indexOf(res.z)>=0}}}],
