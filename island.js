@@ -1,0 +1,259 @@
+import {games,parse,animals,attrs,pad} from './data.js'
+import {configure,countdown} from './clock.js'
+import {formulas} from './rules.js'
+import {coast,doors} from './poster.js'
+const $=sel=>document.querySelector(sel), all=sel=>Array.from(document.querySelectorAll(sel))
+const twPreview=true
+const keys=['tw','xa','hk','mo'],rows=games.map(()=>[]),source=games.map(()=>''),params=new URLSearchParams(location.search)
+let busy=false,tab=Math.max(0,keys.indexOf(params.get('game'))),showAll=false,stop=false,toastId,bookKey='',lastY=0
+const dialog=$('#records')
+$('#coast').innerHTML=coast
+$('#doors').innerHTML=doors
+$('#gamebar').innerHTML=games.map((g,i)=>`<button data-i="${i}">${emblem(i).replace('crest',i%2?'crest lotus':'crest')}${g.name}</button>`).join('')
+const issue=r=>r?'第'+r.issue.slice(-3).padStart(3,'0')+'期':''
+function balls(r,mini=false){
+ return '<div class="balls">'+r.nums.map((n,i)=>(i===6?(mini?'<button data-reload class="divider" aria-label="刷新开奖号码">刷新</button>':'<strong>+</strong>'):'')+`<span class="ball ${n.color}"><b>${n.c}</b><em>${n.z}</em></span>`).join('')+'</div>'
+}
+function strip(i,mini=false){
+ const r=rows[i][0]
+ if(r)return balls(r,mini)
+ return '<div class="pending">'+(i===0&&twPreview?'号码待公布':source[i]||'正在读取…')+'</div>'+(mini?'<button class="divider" data-reload>刷新</button>':'')
+}
+function tick(){
+ const now=Date.now()
+ if(boundary&&now>=boundary)paintAnalysis()
+ games.forEach(({name},i)=>{
+  const r=rows[i][0],time=r&&Periods.published(r,keys[i])
+  const c=countdown(i,r?[{...r,time}]:[],now)
+  const value=c?(c.pending?'待公布':c.parts.join(':')):'待公布'
+  if(i===tab){
+   $('#label').textContent=name+(c?'开奖倒计时':'开奖')
+   $('#count').textContent=value
+   $('#slot').textContent=c?(i===0?'每天 '+c.label.slice(-5):c.label)+'（北京时间）':(r?issue(r)+' 已公布':'首期时间待定')
+  }
+  $('#t'+i).textContent=value
+  const date=c&&new Date((c.pending?c.prev:c.next)+28800000)
+  const next=r&&date?(r.issue.length===7&&+r.issue.slice(0,4)<date.getUTCFullYear()?1:+r.issue.slice(-3)+1):null
+  $('#when'+i).textContent=c?(next?'第'+String(next).padStart(3,'0')+'期 · ':'下期 ')+(date.getUTCMonth()+1)+'月'+date.getUTCDate()+'日 星期'+'日一二三四五六'[date.getUTCDay()]+' '+c.label.slice(-5):'下期开奖时间待定'
+ })
+}
+function render(){
+ all('#gamebar button').forEach((b,i)=>b.setAttribute('aria-pressed',i===tab))
+ $('#draw').innerHTML=`<a href="#history">${issue(rows[tab][0])||(tab===0?'期号待公布':games[tab].name)}<b>往期记录 ›</b></a>`+strip(tab,true)
+ $('#overview').innerHTML=games.map((g,i)=>`<article><div class="line9"><span>${g.name}${issue(rows[i][0])||(i===0?' · 期号待公布':'')}</span><time id="t${i}"></time><a data-history="${i}" href="#history">历史记录 ›</a></div>${strip(i)}<div class="line9"><span id="when${i}"></span><button data-reload aria-label="刷新${g.name}">刷新</button></div>${source[i]&&rows[i].length?'<small>'+source[i]+'</small>':''}</article>`).join('')
+ paintAtlas();tick()
+ if(dialog.open)listRecords()
+}
+function paintBooks(ready){
+ const key=[tab,showAll,ready.map(q=>q.issue+q.nums.map(n=>n.c).join('')).join('|')].join('/')
+ if(key===bookKey)return
+ bookKey=key
+ $('#bookTitle').textContent=games[tab].name+' '+issue(ready[0])
+ $('#filters').style.display=ready.length?'grid':'none'
+ all('[data-view]').forEach(b=>b.setAttribute('aria-pressed',showAll===(b.dataset.view==='all')))
+ const catalog=$('#catalog'),books=$('#books')
+ if(!ready.length){catalog.innerHTML='<p class="empty" style="grid-column:1/-1">暂无已公布资料</p>';books.innerHTML='';return}
+ const set=ready.map(q=>q.nums)
+ const priority=['单数双数','波色双选','三头中特','七肖一码','成语平特','平特一肖','二尾定胆','生肖接力','精准大小','六肖六码','七码围城','九肖精选','特尾双杀','波色反打','头尾卡位','合数定位','正码围猎','生肖移位','五肖中特','单双二肖','大小二肖','生肖对冲','绝杀二肖','平特二肖','头数精选','绝杀尾数']
+ const list=priority.map(name=>formulas.find(f=>f[0]===name)).filter(Boolean)
+ catalog.innerHTML=list.map(([name],i)=>`<a href="#b${i}">${name} ›</a>`).join('')
+ books.innerHTML=list.map(([name,calc],i)=>{
+  const lines=[]
+  for(let k=0;k<Math.min(ready.length,15);k++){
+   const pick=calc(set.slice(k)),r=ready[k-1]
+   const ok=r&&pick.hit(r.s,r.nums)
+   if(r&&!ok&&!showAll)continue
+   const found=ok&&/平特|尾定胆/.test(name)?r.nums.find(n=>pick.hit(n,[n])):null
+   const n=found||r?.s
+   const period=r?issue(r):'第'+String(+ready[0].issue.slice(-3)+1).padStart(3,'0')+'期'
+   lines.push(`<div class="bookrow"><span>${period.slice(1)}</span><b>${ok?'<mark>'+pick.t+'</mark>':pick.t}</b><strong>${n? n.z+n.c:'待开'}</strong><i>${r?ok?'准':'错':''}</i></div>`)
+  }
+  return `<section class="box" id="b${i}"><h2>${name}<small>台湾六合彩 · ${games[tab].name}</small></h2>${lines.join('')}</section>`
+ }).join('')
+}
+let shown=tab,view='history'
+function listRecords(){
+ const data=rows[shown]
+ $('#records h2 span').textContent=games[shown].name+' · '+({history:'历史开奖',trend:'走势统计',stats:'号码统计'})[view]
+ all('#records nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+view))
+ let t=''
+ if(view==='history')t=data.map(r=>'<article>'+issue(r)+balls(r)+'</article>').join('')
+ if(view==='trend'){
+  const counts=['红','蓝','绿'].map(c=>c+'波 '+data.filter(r=>r.s.color===c).length)
+  t='<p class="empty">近 '+data.length+' 期 · '+counts.join('　')+'</p>'+data.map(r=>`<div class="trend"><span>${issue(r)}</span><b class="${r.s.color}">${r.s.z}${r.s.c}</b><span>${r.s.size}${r.s.odd}</span><span>${r.s.tail}尾</span></div>`).join('')
+ }
+ if(view==='stats') t='<p class="empty">全部 '+data.length+' 期 · 七码出现次数</p>'+Array.from({length:49},(_,i)=>{const a=attrs(i+1);return `<div class="trend"><b class="${a.color}">${a.c}</b><span>${a.color}波</span><span>${a.size}${a.odd}</span><strong>${data.filter(r=>r.nums.some(n=>n.c===a.c)).length} 次</strong></div>`}).join('')
+ const body=$('#listing'),html=data.length?t:'<p class="empty">暂无已公布记录</p>'
+ if(body.innerHTML!==html)body.innerHTML=html
+}
+function openRecords(mode,i){
+ shown=i;view=mode;listRecords()
+ if(!dialog.open)dialog.showModal()
+ dialog.scrollTop=0
+}
+function message(t){clearTimeout(toastId);$('#msg').textContent=t;toastId=setTimeout(()=>$('#msg').textContent='',2800)}
+async function get(url){
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8500)
+ try{
+  const r=await fetch(url,{cache:'no-store',signal:ctrl.signal})
+  if(!r.ok)throw Error(String(r.status))
+  return await r.json()
+ }finally{clearTimeout(timer)}
+}
+const root='https://789012.com'
+async function refresh(manual=false){
+ if(busy)return
+ busy=true
+ if(manual)message('刷新中…')
+ const request=get(root+games[1].url)
+ const reads=[twPreview?Promise.resolve({game:'tw',history:[]}):get(root+games[0].url),request,request,get(games[3].url)]
+ const config=get(root+'/data/site-config.json').then(configure).catch(()=>{})
+ const time=Periods.sync()
+ await Promise.all([...reads.map(async(p,i)=>{
+  try{
+   const data=await p,a=parse(i,data)
+   if(i===0&&data.game&&data.game!=='tw')throw Error('game')
+   if(!a.length&&(i!==0||!Array.isArray(data.history)||data.history.length>0&&rows[i].length))throw Error('invalid')
+   rows[i]=a;source[i]=a.length?'':'待公布'
+  }catch(e){
+   if(i===3){
+    try{const backup=parse(3,await get(root+'/data/omlhc9.json'));if(backup.length){rows[i]=backup;source[i]='';render();return}}catch{}
+   }
+   if(i===3&&!rows[i].length){
+    try{rows[i]=parse(3,await get('./mo-snapshot.json'))}catch{}
+   }
+   source[i]=rows[i].length?'更新暂不可用，显示上次记录':i===0&&e.message==='404'?'台彩待公布':'暂时无法更新'
+  }
+  render()
+ }),config,time])
+ busy=false;render()
+ if(manual)message(source[tab]||'已刷新')
+}
+$('#gamebar').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return
+ tab=Number(b.dataset.i);try{history.replaceState(null,'','?game='+keys[tab])}catch{}render()
+ window.scrollTo({top:0,behavior:'instant'})
+}
+$('#records h2 button').onclick=()=>dialog.close()
+document.addEventListener('click',e=>{
+ const btn=e.target.closest('a,button');if(!btn)return
+ if(btn.hasAttribute('data-reload'))refresh(true)
+ if(btn.hasAttribute('data-view')){showAll=btn.dataset.view==='all';paintAnalysis()}
+ if(['#history','#trend','#stats'].includes(btn.hash)){
+  e.preventDefault();openRecords(btn.hash.slice(1),btn.closest('dialog')?shown:Number(btn.dataset.history??tab))
+ }
+})
+function scrollState(){
+ const y=Math.max(0,scrollY)
+ if(Math.abs(y-lastY)>6||y<25){document.body.classList.toggle('away',y>lastY&&y>50);lastY=y}
+ document.body.classList.toggle('start',y<120)
+ const target=['atlas','directory'].find(k=>$('#'+k).getBoundingClientRect().top<innerHeight*.4)||'top'
+ all('#dock a').forEach(a=>a.classList.toggle('on',a.hash==='#'+target))
+}
+const atlasZone=new IntersectionObserver(entries=>{
+ for(const e of entries)e.target.classList.toggle('onscreen',e.isIntersecting)
+ document.body.classList.toggle('reading',!!document.querySelector('#signs.onscreen,#numbers.onscreen'))
+})
+;['#signs','#numbers'].forEach(s=>atlasZone.observe($(s)))
+window.addEventListener('scroll',scrollState,{passive:true})
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+function motion(){all('.art').forEach(a=>a.classList.toggle('playing',!stop&&!document.hidden&&!reduced.matches&&a.dataset.visible==='1'))}
+const observer=new IntersectionObserver(entries=>{entries.forEach(e=>e.target.dataset.visible=e.isIntersecting?'1':'0');motion()})
+all('.art').forEach(a=>observer.observe(a))
+reduced.addEventListener('change',motion)
+$('#motion').onclick=()=>{stop=!stop;motion();$('#motion').textContent=stop?'▶':'Ⅱ';$('#motion').setAttribute('aria-label',stop?'播放动画':'暂停动画')}
+document.addEventListener('visibilitychange',()=>{motion();if(!document.hidden)refresh()})
+
+
+export function emblem(i){
+ const petals=Array.from({length:5},(_,k)=>'<path transform="rotate('+k*72+' 16 16)" d="M16 16 C12 13 9 6 14 5 Q16 4 16 6 Q18 4 20 6 C22 9 18 14 16 16Z"/>').join('')
+ const lotus='<path d="M16 21Q8 14 16 5Q24 14 16 21 M14 21Q5 20 5 11Q11 11 14 21 M18 21Q21 11 27 11Q27 20 18 21 M7 22Q16 24 25 22Q16 29 7 22"/>'
+ return '<svg class="crest" aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15"/><circle cx="16" cy="16" r="13" fill="none" stroke="#ffe995" stroke-width="1"/><g fill="white">'+(i%2?lotus:petals+'<circle cx="16" cy="16" r="3" fill="#ffe033"/>')+'</g></svg>'
+}
+const Periods=(function(){
+ const delay=5*3600000,keys=['tw','xa','hk','mo']
+ let clock={},busy=null
+ function sync(){
+  if(busy)return busy
+  busy=get('https://789012.com/data/tree-periods.json?t='+Date.now()).then(d=>{
+   if(!d||!d.xa||!d.hk)return
+   clock=d
+  }).catch(()=>{}).finally(()=>{busy=null})
+  return busy
+ }
+ function published(q,key){
+  if(key==='xa'||key==='hk')return Number(clock[key]?.[q.issue])||0
+  const t=Number(q.time)||Date.parse(q.publishedAt||'')
+  return Math.max(t||0,Date.parse(q.visibleFrom||'')||0)
+ }
+ function split(source,mode,now=Date.now()){
+  const key=typeof mode==='number'?keys[mode]:mode
+  const rows=source.filter(q=>q&&/^\d{1,10}$/.test(q.issue)&&q.nums?.length===7)
+  const ready=[],held=[]
+  for(const q of rows){
+   const start=published(q,key)
+   if(start>0&&now>=start+delay)ready.push(q)
+   else held.push(q)
+  }
+  const last=rows[0],start=last&&published(last,key)
+  const waiting=!!last&&(!start||now<start+delay)
+  const next=last?(waiting?+last.issue:+last.issue+1):0
+  const label=next?String(next).slice(-3).padStart(3,'0')+'期':'下期'
+  const until=start?new Date(start+delay+28800000).toISOString():''
+  const status=waiting?(until?until.slice(5,10)+' '+until.slice(11,16)+' 公布':'等待核对时间'):'待开'
+  return {ready,waiting,next,label,status,when:start?start+delay:0}
+ }
+ function pending(p,caption){
+  const el=document.createElement('div')
+  el.className='period-next'
+  el.innerHTML='<b>'+p.label+'</b><span>'+caption+'</span><strong>'+p.status+'</strong>'
+  return el.outerHTML
+ }
+ return {sync,split,published}
+})()
+
+const zodiac2026='马蛇龙兔虎牛鼠猪狗鸡猴羊'
+const fiveElements=[[4,5,12,13,26,27,34,35,42,43],[8,9,16,17,24,25,38,39,46,47],[1,14,15,22,23,30,31,44,45],[2,3,10,11,18,19,32,33,40,41,48,49],[6,7,20,21,28,29,36,37]]
+import {portrait as face} from './portraits.js'
+const blocks=list=>'<div class="tiles">'+list.map(n=>'<b class="'+attrs(n).color+'">'+attrs(n).c+'</b>').join('')+'</div>'
+const table=[...zodiac2026].map((z,i)=>`<div><div class="kin">${z}${face(z)}<span>[冲${animals[(animals.indexOf(z)+6)%12]}]</span></div>${blocks([1,13,25,37,49].map(n=>n+i).filter(n=>n<=49))}</div>`).join('')
+$('#chart').innerHTML=table
+$('#elements').innerHTML=fiveElements.map((ns,i)=>`<div><strong>${'金木水火土'[i]}</strong>${blocks(ns)}</div>`).join('')
+$('#signs').innerHTML=[...animals].map(z=>`<button type="button" data-sign="${z}">${face(z)}<span>${z} <b></b></span></button>`).join('')
+$('#numbers').innerHTML=Array.from({length:49},(_,i)=>`<button type="button" class="${attrs(i+1).color}" data-num="${i+1}">${attrs(i+1).c}</button>`).join('')
+const choices=games.map(()=>({z:null,n:1}))
+let boundary=0
+function paintAnalysis(){
+ const p=Periods.split(rows[tab],tab),r=p.ready[0]
+ boundary=p.waiting?p.when:0
+ paintBooks(p.ready)
+ $('#stage').textContent=rows[tab].length?'第'+p.label+' · '+p.status:games[tab].name+' · 待公布'
+ if(!r){$('#analysis').innerHTML='<p>'+(rows[tab].length?'等待首期资料公布':busy?'正在读取开奖…':'暂无已公布资料')+'</p>';return}
+ const ratio=(k,v)=>{const count=r.nums.filter(n=>n[k]===v).length;return count+' : '+(7-count)}
+ const a=r.s, stats=[['七码和值',r.nums.reduce((t,n)=>t+Number(n.c),0)],['大小比',ratio('size','大')],['单双比',ratio('odd','单')],['特码合数',a.sum]]
+ $('#analysis').innerHTML=`<div class="reveal">${face(a.z)}<div><strong>${games[tab].name} · ${issue(r)} 特码</strong><div><b>${a.c}</b> ${a.z} / ${a.color}波</div></div><div class="badge"><strong>${a.size}${a.odd}</strong>${a.head}头 · ${a.tail}尾</div></div><div class="metrics">${stats.map(([name,v])=>'<div>'+name+'<b>'+v+'</b></div>').join('')}</div>`
+}
+function paintSigns(){
+ const recent=rows[tab].slice(0,30).filter(r=>r.s.z!=='—')
+ const z=choices[tab].z||recent[0]?.s.z
+ $('#signCount').textContent=recent.length?'近 '+recent.length+' 期 · 特码出现次数':'暂无生肖记录'
+ for(const b of document.querySelectorAll('#signs button')){
+  b.setAttribute('aria-pressed',b.dataset.sign===z)
+  b.querySelector('b').textContent=recent.length?recent.filter(r=>r.s.z===b.dataset.sign).length:'—'
+ }
+ const hits=recent.filter(r=>r.s.z===z)
+ $('#hits').innerHTML=z?'<strong>'+z+'肖</strong>'+(hits.map(r=>`<span>${issue(r)} <b class="${r.s.color}">${r.s.c}</b></span>`).join('')||(recent.length?'所列期次中未出现':'暂无记录')):'暂无记录'
+}
+function paintNumber(){
+ const n=attrs(choices[tab].n),list=rows[tab]
+ const count=list.filter(r=>r.nums.some(q=>q.c===n.c)).length
+ for(const b of document.querySelectorAll('#numbers button')) b.setAttribute('aria-pressed',Number(b.dataset.num)===choices[tab].n)
+ $('#detail').innerHTML=`<b class="${n.color}">${n.c} · ${n.color}波</b>　${n.size}${n.odd}　${n.head}头${n.tail}尾　合数 ${n.sum}<small>点选号码查阅 · ${list.length?'在现有 '+list.length+' 期中出现 '+count+' 次':'暂无开奖记录'}</small>`
+}
+function paintAtlas(){paintAnalysis();paintSigns();paintNumber()}
+$('#signs').onclick=e=>{const b=e.target.closest('button');if(b){choices[tab].z=b.dataset.sign;paintSigns()}}
+$('#numbers').onclick=e=>{const b=e.target.closest('button');if(b){choices[tab].n=Number(b.dataset.num);paintNumber()}}
+
+
+render();scrollState();refresh();setInterval(tick,1000);setInterval(()=>{if(!document.hidden)refresh()},30000);if(location.hash==='#history')openRecords('history',tab);
+
