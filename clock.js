@@ -8,9 +8,20 @@ export function configure(settings){
   if(rule&&typeof rule.time==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(rule.time)&&Array.isArray(rule.days)&&rule.days.length&&rule.days.every(n=>Number.isInteger(n)&&n>=0&&n<7))slots[i]=rule
  }
 }
+export function taiIssue(at){
+ const d=new Date(at+offset), y=d.getUTCFullYear()
+ const ordinal=Math.floor((at+offset-Date.UTC(y,0,1))/day)+1
+ return String(y)+String(ordinal*2-(d.getUTCHours()===17?1:0)).padStart(3,'0')
+}
 export function windowFor(i,now){
  const {time,days}=slots[i], [h,m]=time.split(':').map(Number)
  const today=Math.floor((now+offset)/day)*day-offset
+ if(i===0){
+  const early=today+17.5*3600000,late=today+22.5*3600000
+  const prev=now<early?late-day:now<late?early:late
+  const next=now<early?early:now<late?late:early+day
+  return {prev,next,today,time:next===late?'22:30':'17:30'}
+ }
  let prev,next
  for(let j=-7;j<=7;j++){
   const at=today+j*day+(h*60+m)*60000
@@ -36,9 +47,9 @@ export function countdown(i,rows,now){
    memo.issue=last.issue
   }
  }
- const pending=now-prev<45*60000&&memo.received!==prev
+ const pending=now-prev<45*60000&&(i===0?!rows.some(r=>r.issue===taiIssue(prev)):memo.received!==prev)
  const t=pending?prev:next,d=new Date(t+offset)
- const label=(t>=today&&t<today+day?'今天':t>=today+day&&t<today+day*2?'明天':(d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日')+' '+time
+ const label=(t>=today&&t<today+day?'今天':t>=today+day&&t<today+day*2?'明天':(d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日')+' '+(i===0&&pending?(d.getUTCHours()===17?'17:30':'22:30'):time)
  const seconds=Math.ceil((next-now)/1000)
  return {label,pending,parts:[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(pad),next,prev}
 }

@@ -2,7 +2,7 @@ export const games=[
  {name:'台彩',url:'/data/tw-draw.json'},
  {name:'新澳',url:'/data/draw.json',rule:'Macau'},
  {name:'香港',url:'/data/draw.json',rule:'HongKong'},
- {name:'澳门',url:'https://11666611.com/omlhc9.json'}
+ {name:'澳门',url:'https://hcf.11666611.com/au-data/omlhc9.json'}
 ]
 export const animals='鼠牛虎兔龙蛇马羊猴鸡狗猪'
 export const pad=n=>String(n).padStart(2,'0')
@@ -35,9 +35,9 @@ export function parse(i,json,now=Date.now()){
   const signs=i===3?String(h.zodiac||'').split(','):h.nums?.map?.(v=>v?.z)
   if(!Array.isArray(code)||code.length!==7||code.some(c=>!/^\d{1,2}$/.test(c)||+c<1||+c>49)||new Set(code.map(Number)).size!==7)continue
   const nums=code.map((n,k)=>({...attrs(+n),z:clean(signs?.[k])==='—'?'马蛇龙兔虎牛鼠猪狗鸡猴羊'[(+n-1)%12]:clean(signs[k])}))
-  if(!out.has(issue))out.set(issue,{issue,time:Math.max(time,visible),nums,s:nums[6]})
+  if(!out.has(issue))out.set(issue,{issue,scheduledAt:date(h.scheduledAt),source:h.source,time:Math.max(time,visible),nums,s:nums[6]})
  }
- return [...out.values()].sort((a,b)=>b.time&&a.time?b.time-a.time:b.issue-a.issue)
+ return [...out.values()].sort((a,b)=>i===0?Number(b.issue)-Number(a.issue):b.time&&a.time?b.time-a.time:b.issue-a.issue)
 }
 export function summarize(rows){
  const n=rows.map(r=>r.s),counts=(key,arr)=>arr.map(v=>[v,n.filter(x=>x[key]===v).length])

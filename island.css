@@ -20,3 +20,5 @@ body.reading #tools>*{font-size:5.4cqw;width:9cqw;line-height:9cqw}
 @media(max-width:360px){.line9:first-child{font-size:4.4cqw}.clock small{font-size:3.8cqw}}
 
 .pending:before,.pending:after{content:"";width:12%;height:1px;background:#d7ad66}
+
+#records article .slotInfo{display:inline-block;color:#735039;font:normal 3.5cqw/1.6 sans-serif;margin-left:2cqw}#hero .clock small{font-size:3.55cqw}

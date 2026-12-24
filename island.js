@@ -1,9 +1,8 @@
-import {games,parse,animals,attrs,pad} from './data.js'
-import {configure,countdown} from './clock.js'
-import {formulas} from './rules.js'
-import {coast,doors} from './poster.js'
+import {games,parse,animals,attrs,pad} from './data.js?v=au25'
+import {configure,countdown,taiIssue,windowFor} from './clock.js?v=au25'
+import {formulas} from './rules.js?v=au25'
+import {coast,doors} from './poster.js?v=au25'
 const $=sel=>document.querySelector(sel), all=sel=>Array.from(document.querySelectorAll(sel))
-const twPreview=true
 const keys=['tw','xa','hk','mo'],rows=games.map(()=>[]),source=games.map(()=>''),params=new URLSearchParams(location.search)
 let busy=false,tab=Math.max(0,keys.indexOf(params.get('game'))),showAll=false,stop=false,toastId,bookKey='',lastY=0
 const dialog=$('#records')
@@ -17,7 +16,7 @@ function balls(r,mini=false){
 function strip(i,mini=false){
  const r=rows[i][0]
  if(r)return balls(r,mini)
- return '<div class="pending">'+(i===0&&twPreview?'号码待公布':source[i]||'正在读取…')+'</div>'+(mini?'<button class="divider" data-reload>刷新</button>':'')
+ return '<div class="pending">'+(source[i]||'正在读取…')+'</div>'+(mini?'<button class="divider" data-reload>刷新</button>':'')
 }
 function tick(){
  const now=Date.now()
@@ -27,13 +26,13 @@ function tick(){
   const c=countdown(i,r?[{...r,time}]:[],now)
   const value=c?(c.pending?'待公布':c.parts.join(':')):'待公布'
   if(i===tab){
-   $('#label').textContent=name+(c?'开奖倒计时':'开奖')
+   $('#label').textContent=i===0?'台彩 '+c.label+(c.pending?' 待公布':' 开奖'):name+(c?'开奖倒计时':'开奖')
    $('#count').textContent=value
-   $('#slot').textContent=c?(i===0?'每天 '+c.label.slice(-5):c.label)+'（北京时间）':(r?issue(r)+' 已公布':'首期时间待定')
+   $('#slot').textContent=c?(i===0?'每天 17:30 / 22:30':c.label)+'（北京时间）':(r?issue(r)+' 已公布':'首期时间待定')
   }
   $('#t'+i).textContent=value
   const date=c&&new Date((c.pending?c.prev:c.next)+28800000)
-  const next=r&&date?(r.issue.length===7&&+r.issue.slice(0,4)<date.getUTCFullYear()?1:+r.issue.slice(-3)+1):null
+  const next=i===0?taiIssue(c.pending?c.prev:c.next).slice(-3):r&&date?(r.issue.length===7&&+r.issue.slice(0,4)<date.getUTCFullYear()?1:+r.issue.slice(-3)+1):null
   $('#when'+i).textContent=c?(next?'第'+String(next).padStart(3,'0')+'期 · ':'下期 ')+(date.getUTCMonth()+1)+'月'+date.getUTCDate()+'日 星期'+'日一二三四五六'[date.getUTCDay()]+' '+c.label.slice(-5):'下期开奖时间待定'
  })
 }
@@ -42,6 +41,11 @@ function render(){
  $('#draw').innerHTML=`<a href="#history">${issue(rows[tab][0])||(tab===0?'期号待公布':games[tab].name)}<b>往期记录 ›</b></a>`+strip(tab,true)
  $('#overview').innerHTML=games.map((g,i)=>`<article><div class="line9"><span>${g.name}${issue(rows[i][0])||(i===0?' · 期号待公布':'')}</span><time id="t${i}"></time><a data-history="${i}" href="#history">历史记录 ›</a></div>${strip(i)}<div class="line9"><span id="when${i}"></span><button data-reload aria-label="刷新${g.name}">刷新</button></div>${source[i]&&rows[i].length?'<small>'+source[i]+'</small>':''}</article>`).join('')
  paintAtlas();tick()
+ if(rows[0][0]?.source==='makeup'){
+  const info=document.createElement('small')
+  info.textContent='第'+rows[0][0].issue.slice(-3)+'期 · '+new Date(rows[0][0].time+28800000).toISOString().slice(5,16).replace('T',' ')+' 补开'
+  $('#overview article').append(info)
+ }
  if(dialog.open)listRecords()
 }
 function paintBooks(ready){
@@ -65,19 +69,23 @@ function paintBooks(ready){
    if(r&&!ok&&!showAll)continue
    const found=ok&&/平特|尾定胆/.test(name)?r.nums.find(n=>pick.hit(n,[n])):null
    const n=found||r?.s
-   const period=r?issue(r):'第'+String(+ready[0].issue.slice(-3)+1).padStart(3,'0')+'期'
+   const period=r?issue(r):tab===0&&ready[0].scheduledAt?'第'+taiIssue(windowFor(0,ready[0].scheduledAt).next).slice(-3)+'期':'第'+String(+ready[0].issue.slice(-3)+1).padStart(3,'0')+'期'
    lines.push(`<div class="bookrow"><span>${period.slice(1)}</span><b>${ok?'<mark>'+pick.t+'</mark>':pick.t}</b><strong>${n? n.z+n.c:'待开'}</strong><i>${r?ok?'准':'错':''}</i></div>`)
   }
   return `<section class="box" id="b${i}"><h2>${name}<small>澳洲六合彩 · ${games[tab].name}</small></h2>${lines.join('')}</section>`
  }).join('')
 }
 let shown=tab,view='history'
+function stamp(r){
+ const pretty=t=>new Date(t+28800000).toISOString().slice(5,16).replace('T',' ')
+ return '<small class="slotInfo">'+pretty(r.scheduledAt||r.time)+(r.source==='makeup'?' · 补开 '+pretty(r.time):r.source==='backfill'?' · 补录':'')+'</small>'
+}
 function listRecords(){
  const data=rows[shown]
  $('#records h2 span').textContent=games[shown].name+' · '+({history:'历史开奖',trend:'走势统计',stats:'号码统计'})[view]
  all('#records nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+view))
  let t=''
- if(view==='history')t=data.map(r=>'<article>'+issue(r)+balls(r)+'</article>').join('')
+ if(view==='history')t=data.map(r=>'<article>'+issue(r)+(shown===0?stamp(r):'')+balls(r)+'</article>').join('')
  if(view==='trend'){
   const counts=['红','蓝','绿'].map(c=>c+'波 '+data.filter(r=>r.s.color===c).length)
   t='<p class="empty">近 '+data.length+' 期 · '+counts.join('　')+'</p>'+data.map(r=>`<div class="trend"><span>${issue(r)}</span><b class="${r.s.color}">${r.s.z}${r.s.c}</b><span>${r.s.size}${r.s.odd}</span><span>${r.s.tail}尾</span></div>`).join('')
@@ -106,7 +114,7 @@ async function refresh(manual=false){
  busy=true
  if(manual)message('刷新中…')
  const request=get(root+games[1].url)
- const reads=[twPreview?Promise.resolve({game:'tw',history:[]}):get(root+games[0].url),request,request,get(games[3].url)]
+ const reads=[get('https://hcf.11666611.com/au-data/tw-draw.json'),request,request,get(games[3].url)]
  const config=get(root+'/data/site-config.json').then(configure).catch(()=>{})
  const time=Periods.sync()
  await Promise.all([...reads.map(async(p,i)=>{
@@ -197,7 +205,7 @@ const Periods=(function(){
   }
   const last=rows[0],start=last&&published(last,key)
   const waiting=!!last&&(!start||now<start+delay)
-  const next=last?(waiting?+last.issue:+last.issue+1):0
+  const next=last?(waiting?+last.issue:key==='tw'&&last.scheduledAt?+taiIssue(windowFor(0,last.scheduledAt).next):+last.issue+1):0
   const label=next?String(next).slice(-3).padStart(3,'0')+'期':'下期'
   const until=start?new Date(start+delay+28800000).toISOString():''
   const status=waiting?(until?until.slice(5,10)+' '+until.slice(11,16)+' 公布':'等待核对时间'):'待开'
@@ -214,7 +222,7 @@ const Periods=(function(){
 
 const zodiac2026='马蛇龙兔虎牛鼠猪狗鸡猴羊'
 const fiveElements=[[4,5,12,13,26,27,34,35,42,43],[8,9,16,17,24,25,38,39,46,47],[1,14,15,22,23,30,31,44,45],[2,3,10,11,18,19,32,33,40,41,48,49],[6,7,20,21,28,29,36,37]]
-import {portrait as face} from './portraits.js'
+import {portrait as face} from './portraits.js?v=au25'
 const blocks=list=>'<div class="tiles">'+list.map(n=>'<b class="'+attrs(n).color+'">'+attrs(n).c+'</b>').join('')+'</div>'
 const table=[...zodiac2026].map((z,i)=>`<div><div class="kin">${z}${face(z)}<span>[冲${animals[(animals.indexOf(z)+6)%12]}]</span></div>${blocks([1,13,25,37,49].map(n=>n+i).filter(n=>n<=49))}</div>`).join('')
 $('#chart').innerHTML=table
