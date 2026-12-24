@@ -1,4 +1,4 @@
-import {games,parse,animals,attrs,pad} from './data.js?v=au25'
+import {games,parse,animals,attrs,pad} from './data.js?v=au25b'
 import {configure,countdown,taiIssue,windowFor} from './clock.js?v=au25'
 import {formulas} from './rules.js?v=au25'
 import {coast,doors} from './poster.js?v=au25'

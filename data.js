@@ -21,21 +21,40 @@ function date(v){
  const t=String(v).replace(' ','T')
  return Date.parse(t+(/Z$|[+-]\d\d:\d\d$/.test(t)?'':'+08:00'))
 }
+// Public feeds may send a full YYYYNNN or separate year and issue fields.
+function taiSlot(h){
+ const raw=String(h.issue)
+ if(!/^(?:\d{1,3}|\d{7})$/.test(raw))return null
+ const year=String(h.year??raw.slice(0,-3))
+ if(!/^[1-9]\d{3}$/.test(year)||raw.length===7&&!raw.startsWith(year))return null
+ const n=Number(raw.slice(-3))
+ const scheduledAt=Date.UTC(+year,0,Math.ceil(n/2),n%2?9:14,30)
+ if(!n||scheduledAt>=Date.UTC(+year+1,0,1))return null
+ return {issue:year+String(n).padStart(3,'0'),scheduledAt}
+}
+function taiInstant(v){
+ if(/^\d{10}$/.test(String(v)))return Number(v)*1000
+ if(/^\d{13}$/.test(String(v)))return Number(v)
+ return date(v)
+}
 export function parse(i,json,now=Date.now()){
  const list=i===0?json.history:i===3?json:json.games?.find(g=>g.rule===games[i].rule)?.history
  if(!Array.isArray(list))throw Error('数据格式错误')
  const out=new Map()
  for(const h of list){
   if(!h||h.status==='pending'||h.published===false||i===3&&h.series!=='omlhc')continue
-  const time=date(i===3?h.openTime:h.publishedAt),visible=date(h.visibleFrom)
+  const slot=i===0?taiSlot(h):null
+  if(i===0&&(!slot||slot.scheduledAt>now))continue
+  const time=slot?taiInstant(h.publishedAt):date(i===3?h.openTime:h.publishedAt)
+  const visible=slot?taiInstant(h.visibleFrom):date(h.visibleFrom)
   if(i===0&&(!time||!visible)||i===3&&!time||time>now||visible>now||Number.isNaN(time)||Number.isNaN(visible))continue
-  const issue=String(i===3?h.expect:h.issue)
+  const issue=slot?.issue??String(i===3?h.expect:h.issue)
   if(!/^\d{1,10}$/.test(issue)||!Number(issue))continue
   const code=i===3?String(h.openCode).split(','):h.nums?.map?.(v=>v?.c)
   const signs=i===3?String(h.zodiac||'').split(','):h.nums?.map?.(v=>v?.z)
   if(!Array.isArray(code)||code.length!==7||code.some(c=>!/^\d{1,2}$/.test(c)||+c<1||+c>49)||new Set(code.map(Number)).size!==7)continue
   const nums=code.map((n,k)=>({...attrs(+n),z:clean(signs?.[k])==='—'?'马蛇龙兔虎牛鼠猪狗鸡猴羊'[(+n-1)%12]:clean(signs[k])}))
-  if(!out.has(issue))out.set(issue,{issue,scheduledAt:date(h.scheduledAt),source:h.source,time:Math.max(time,visible),nums,s:nums[6]})
+  if(!out.has(issue))out.set(issue,{issue,scheduledAt:slot?.scheduledAt??date(h.scheduledAt),source:h.source,time:Math.max(time,visible),nums,s:nums[6]})
  }
  return [...out.values()].sort((a,b)=>i===0?Number(b.issue)-Number(a.issue):b.time&&a.time?b.time-a.time:b.issue-a.issue)
 }
