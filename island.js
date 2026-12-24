@@ -68,7 +68,7 @@ function paintBooks(ready){
    const period=r?issue(r):'第'+String(+ready[0].issue.slice(-3)+1).padStart(3,'0')+'期'
    lines.push(`<div class="bookrow"><span>${period.slice(1)}</span><b>${ok?'<mark>'+pick.t+'</mark>':pick.t}</b><strong>${n? n.z+n.c:'待开'}</strong><i>${r?ok?'准':'错':''}</i></div>`)
   }
-  return `<section class="box" id="b${i}"><h2>${name}<small>台湾六合彩 · ${games[tab].name}</small></h2>${lines.join('')}</section>`
+  return `<section class="box" id="b${i}"><h2>${name}<small>澳洲六合彩 · ${games[tab].name}</small></h2>${lines.join('')}</section>`
  }).join('')
 }
 let shown=tab,view='history'
