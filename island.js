@@ -41,11 +41,6 @@ function render(){
  $('#draw').innerHTML=`<a href="#history">${issue(rows[tab][0])||(tab===0?'期号待公布':games[tab].name)}<b>往期记录 ›</b></a>`+strip(tab,true)
  $('#overview').innerHTML=games.map((g,i)=>`<article><div class="line9"><span>${g.name}${issue(rows[i][0])||(i===0?' · 期号待公布':'')}</span><time id="t${i}"></time><a data-history="${i}" href="#history">历史记录 ›</a></div>${strip(i)}<div class="line9"><span id="when${i}"></span><button data-reload aria-label="刷新${g.name}">刷新</button></div>${source[i]&&rows[i].length?'<small>'+source[i]+'</small>':''}</article>`).join('')
  paintAtlas();tick()
- if(rows[0][0]?.source==='makeup'){
-  const info=document.createElement('small')
-  info.textContent='第'+rows[0][0].issue.slice(-3)+'期 · '+new Date(rows[0][0].time+28800000).toISOString().slice(5,16).replace('T',' ')+' 补开'
-  $('#overview article').append(info)
- }
  if(dialog.open)listRecords()
 }
 function paintBooks(ready){
@@ -78,7 +73,7 @@ function paintBooks(ready){
 let shown=tab,view='history'
 function stamp(r){
  const pretty=t=>new Date(t+28800000).toISOString().slice(5,16).replace('T',' ')
- return '<small class="slotInfo">'+pretty(r.scheduledAt||r.time)+(r.source==='makeup'?' · 补开 '+pretty(r.time):r.source==='backfill'?' · 补录':'')+'</small>'
+ return '<small class="slotInfo">'+pretty(r.time)+'</small>'
 }
 function listRecords(){
  const data=rows[shown]
