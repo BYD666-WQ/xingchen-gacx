@@ -44,7 +44,30 @@ function render(){
  if(dialog.open)listRecords()
 }
 // 台彩资料。计算候选只读取上期及更早的已放行记录，判定另取目标期。
+
+function taiPairs(id,pairs,period,r){
+ const s=r?.s,large=id==='tw-ladder'
+ const index=s?pairs.findIndex(v=>v.slice(1)===s.c):-1
+ const z=s?pairs.findIndex(v=>v[0]===s.z):-1
+ const hit=large?index>=0:z>=0
+ if(!large&&r&&!hit&&!showAll)return ''
+ const mark=(text,yes)=>yes?'<mark>'+text+'</mark>':text
+ const status=!r?'pending':hit?'hit':'miss'
+ const row='<div class="tw-pairs" data-state="'+status+'">'
+ if(large){
+  const tiers=[7,5,3].map(n=>{
+   const a=pairs.slice(0,n)
+   return '<div class="tier"><span>'+({7:'七',5:'五',3:'三'})[n]+'肖:<b>'+a.map((v,i)=>mark(v[0],i===z)).join('')+'</b></span><span>'+('⓪①②③④⑤⑥⑦'[n])+'码:<b>'+a.map((v,i)=>mark(v.slice(1),i===index)).join('.')+'</b></span></div>'
+  }).join('')
+  const verdict=!r?pairs[0][0]+'–'+pairs[0].slice(1):hit?mark('中'+'①②③④⑤⑥⑦'[index]+'码',true):'未中'
+  return row+tiers+'<div class="choice">'+period+' 精选一肖一码<b>【'+verdict+'】</b>'+(s?'开:'+s.z+s.c:'待开')+'</div></div>'
+ }
+ const a=pairs.map((v,i)=>i===index?mark(v,true):mark(v[0],i===z)+v.slice(1))
+ return row+'<span>'+period+'</span><b>'+a.slice(0,3).join('.')+'<br>'+a.slice(3).join('.')+'</b><span>'+(s?'开:<b>'+s.z+s.c+(hit?'中':'错')+'</b>':'待开')+'</span></div>'
+}
+
 const taiSections=[
+ ['tw-ladder','精选一肖一码',''],['tw-six','六肖对照','中'],
  ['tw-home','家野','准'],['b5','平特一肖（一）','准'],
  ['tw-five','五肖五码','对'],['tw-tail','平特一尾',''],
  ['tw-sign','平特一肖（二）','准'],['tw-odd','单双','中'],
@@ -60,7 +83,7 @@ function taiPicks(prior,year){
  const group=domestic.includes(last.z)?domestic:wild
  const parity=last.odd
  const extras=test=>signs.filter(test).slice(0,3)
- const five=signs.slice(0,5).map(z=>{
+ const sevenPairs=signs.slice(0,7).map(z=>{
   const code=history.find(n=>n.z===z&&at(+n.c)===z)?.c || pad(codes.find(n=>at(n)===z))
   return z+code
  })
@@ -70,7 +93,7 @@ function taiPicks(prior,year){
  return {
   'tw-home':[group===domestic?'家禽':'野兽',...extras(z=>!group.includes(z))],
   b5:[last.z.repeat(3)],
-  'tw-five':five,
+  'tw-five':sevenPairs.slice(0,5),'tw-ladder':sevenPairs,'tw-six':sevenPairs.slice(0,6),
   'tw-tail':[last.tail+'尾'],
   'tw-sign':[nums[0].z.repeat(2)+'肖'],
   'tw-odd':[parity+'数',...extras(z=>codes.some(n=>at(n)===z&&n%2!==+last.c%2))],
@@ -80,6 +103,7 @@ function taiPicks(prior,year){
 }
 function taiLine(section,values,period,r){
  const [id,title,verdict]=section
+ if(id==='tw-ladder'||id==='tw-six')return taiPairs(id,values,period,r)
  const five=id==='tw-five',tail=id==='tw-tail',triple=id==='b5',second=id==='tw-sign'
  const combo=id==='tw-home'||id==='tw-odd',seven=id==='tw-seven'
  const special=r?.s

@@ -51,3 +51,18 @@ body.reading #tools>*{font-size:5.4cqw;width:9cqw;line-height:9cqw}
 #tw-seven.tw-book,#b2.tw-book{border-color:#21896c}
 .tw-book .tw-line[data-state=miss] .tw-result{color:#555}
 
+
+.tw-pairs{font-size:4cqw;font-weight:bold;line-height:1.45;text-align:center;border-bottom:1px solid #d8c58b;color:#192654}
+.tw-pairs b,.tw-pairs mark{color:#c71319;font-size:4.5cqw}
+.tw-pairs mark{background:#fff125}
+#tw-ladder .tw-pairs{border-bottom:1.2cqw solid #18a875}
+.tier,.choice,#tw-six .tw-pairs{display:grid;align-items:center}
+.tier{grid-template-columns:44% 56%;border-bottom:1px solid #d4d3c9;color:#152890;font-size:3.55cqw;background:#f9f9f7}
+.tier span{padding:1cqw 0}
+.tier span+span{border-left:1px solid #d4d3c9}
+.tier b{font-size:4.1cqw}
+.choice{grid-template-columns:44% 33% 23%;font-size:3.65cqw;padding:1.6cqw 0}
+.choice b,.choice mark{font-size:5cqw}
+#tw-six .tw-pairs{grid-template-columns:18% 57% 25%;font-size:3.8cqw;color:#151515}
+#tw-six .tw-pairs>b{padding:1cqw 0;border-inline:1px solid #d8c58b}
+#tw-six span b{font-size:3.8cqw}
