@@ -50,7 +50,7 @@ function taiPairs(id,pairs,period,r){
  const index=s?pairs.findIndex(v=>v.slice(1)===s.c):-1
  const z=s?pairs.findIndex(v=>v[0]===s.z):-1
  const hit=large?index>=0:z>=0
- if(!large&&r&&!hit&&!showAll)return ''
+ if(r&&!hit&&!showAll)return ''
  const mark=(text,yes)=>yes?'<mark>'+text+'</mark>':text
  const status=!r?'pending':hit?'hit':'miss'
  const row='<div class="tw-pairs" data-state="'+status+'">'
@@ -150,7 +150,7 @@ function taiBooks(ready){
  }
  const legend='<div class="tw-key">家禽:牛.马.羊.鸡.狗.猪<br>野兽:鼠.虎.兔.龙.蛇.猴</div>'
  return taiSections.map(([id,title],i)=>'<section class="box tw-book" id="'+id+'"><h2>'+title+
-  '<small>澳洲六合彩 · 台彩</small></h2>'+lines[i].join('')+(i===0?legend:'')+'</section>').join('')
+  '<small>澳洲六合彩 · 台彩</small></h2>'+lines[i].join('')+(id==='tw-home'?legend:'')+'</section>').join('')
 }
 
 function paintBooks(ready){

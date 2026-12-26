@@ -57,10 +57,10 @@ body.reading #tools>*{font-size:5.4cqw;width:9cqw;line-height:9cqw}
 .tw-pairs mark{background:#fff125}
 #tw-ladder .tw-pairs{border-bottom:1.2cqw solid #18a875}
 .tier,.choice,#tw-six .tw-pairs{display:grid;align-items:center}
-.tier{grid-template-columns:44% 56%;border-bottom:1px solid #d4d3c9;color:#152890;font-size:3.55cqw;background:#f9f9f7}
+.tier{grid-template-columns:43% 57%;border-bottom:1px solid #d4d3c9;color:#152890;font-size:3.55cqw;background:#f9f9f7}
 .tier span{padding:1cqw 0}
 .tier span+span{border-left:1px solid #d4d3c9}
-.tier b{font-size:4.1cqw}
+.tier b{font:700 3.92cqw/1.5 Arial,sans-serif}.tier span{white-space:nowrap}
 .choice{grid-template-columns:44% 33% 23%;font-size:3.65cqw;padding:1.6cqw 0}
 .choice b,.choice mark{font-size:5cqw}
 #tw-six .tw-pairs{grid-template-columns:18% 57% 25%;font-size:3.8cqw;color:#151515}
