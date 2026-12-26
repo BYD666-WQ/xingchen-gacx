@@ -43,6 +43,92 @@ function render(){
  paintAtlas();tick()
  if(dialog.open)listRecords()
 }
+// 台彩资料。计算候选只读取上期及更早的已放行记录，判定另取目标期。
+const taiSections=[
+ ['tw-home','家野','准'],['b5','平特一肖（一）','准'],
+ ['tw-five','五肖五码','对'],['tw-tail','平特一尾',''],
+ ['tw-sign','平特一肖（二）','准'],['tw-odd','单双','中'],
+ ['tw-seven','七尾中特','准'],['b2','三头中特','准']
+]
+function taiPicks(prior,year){
+ const nums=prior[0],last=nums[6],history=prior.flat()
+ const unique=xs=>[...new Set(xs)]
+ const domestic='牛马羊鸡狗猪',wild='鼠虎兔龙蛇猴'
+ const at=n=>animals[((year-4-(n-1))%12+12)%12]
+ const codes=Array.from({length:49},(_,i)=>i+1)
+ const signs=unique([...history.map(n=>n.z),...animals])
+ const group=domestic.includes(last.z)?domestic:wild
+ const parity=last.odd
+ const extras=test=>signs.filter(test).slice(0,3)
+ const five=signs.slice(0,5).map(z=>{
+  const code=history.find(n=>n.z===z&&at(+n.c)===z)?.c || pad(codes.find(n=>at(n)===z))
+  return z+code
+ })
+ const tails=unique([...history.map(n=>n.tail),0,1,2,3,4,5,6,7,8,9]).slice(0,7).sort()
+ const heads=formulas.find(f=>f[0]==='三头中特')[1](prior).t.split(' ')
+ const headList=unique([...heads,'0头','1头','2头','3头','4头']).slice(0,3).sort()
+ return {
+  'tw-home':[group===domestic?'家禽':'野兽',...extras(z=>!group.includes(z))],
+  b5:[last.z.repeat(3)],
+  'tw-five':five,
+  'tw-tail':[last.tail+'尾'],
+  'tw-sign':[nums[0].z.repeat(2)+'肖'],
+  'tw-odd':[parity+'数',...extras(z=>codes.some(n=>at(n)===z&&n%2!==+last.c%2))],
+  'tw-seven':tails.map(String),
+  b2:headList
+ }
+}
+function taiLine(section,values,period,r){
+ const [id,title,verdict]=section
+ const five=id==='tw-five',tail=id==='tw-tail',triple=id==='b5',second=id==='tw-sign'
+ const combo=id==='tw-home'||id==='tw-odd',seven=id==='tw-seven'
+ const special=r?.s
+ let match=special,index=-1
+ if(r){
+  if(tail||triple||second){
+   match=r.nums.find(n=>tail?n.tail+'尾'===values[0]:n.z===values[0][0])
+   if(match)index=0
+  }else if(combo){
+   const group=id==='tw-home'?('牛马羊鸡狗猪'.includes(special.z)?'家禽':'野兽'):special.odd+'数'
+   index=group===values[0]?0:values.indexOf(special.z)
+  }else if(five)index=values.findIndex(pair=>pair[0]===special.z)
+  else index=values.indexOf(seven?String(special.tail):special.head+'头')
+ }
+ const hit=index>=0,miss=r&&!hit
+ if(miss&&!showAll&&(verdict==='准'||verdict==='中'))return ''
+ const text=values.map((v,i)=>{
+  const marked=i===index?'<mark>'+v+'</mark>':v
+  return combo&&i===0?marked+'+':marked
+ }).join(five?' ':'')
+ const body=miss&&(tail||five)?'<s>'+text+'</s>':text
+ const pick='<b class="tw-pick">'+(seven?'{':'【')+body+(seven?'}':'】')+'</b>'
+ let result='待开'
+ if(r){
+  const n=match||special
+  const label=tail||second?(match===special?'特开':'平开'):(five||seven?'特开':'开')
+  result=tail&&miss?'未中':second&&miss?'未中':
+   label+(tail?'':':')+'<strong>'+n.z+n.c+'</strong>'+(hit?verdict:'错')
+ }
+ const out='<span class="tw-result">'+result+'</span>'
+ const name=triple||second?'平特一肖':title
+ const left='<span>'+period+':'+name+'</span>'
+ return '<div class="tw-line" data-state="'+(!r?'pending':hit?'hit':'miss')+'">'+left+
+  (five?'<i aria-hidden="true">中</i>'+out+pick:pick+out)+'</div>'
+}
+function taiBooks(ready){
+ const lines=taiSections.map(()=>[])
+ for(let k=0;k<Math.min(ready.length,15);k++){
+  const r=ready[k-1],next=taiIssue(windowFor(0,ready[k].scheduledAt).next)
+  if(r&&r.issue!==next)continue
+  const prior=ready.slice(k,k+5).map(q=>q.nums)
+  const picks=taiPicks(prior,+next.slice(0,4))
+  taiSections.forEach((section,i)=>lines[i].push(taiLine(section,picks[section[0]],next.slice(-3)+'期',r)))
+ }
+ const legend='<div class="tw-key">家禽:牛.马.羊.鸡.狗.猪<br>野兽:鼠.虎.兔.龙.蛇.猴</div>'
+ return taiSections.map(([id,title],i)=>'<section class="box tw-book" id="'+id+'"><h2>'+title+
+  '<small>澳洲六合彩 · 台彩</small></h2>'+lines[i].join('')+(i===0?legend:'')+'</section>').join('')
+}
+
 function paintBooks(ready){
  const key=[tab,showAll,ready.map(q=>q.issue+q.nums.map(n=>n.c).join('')).join('|')].join('/')
  if(key===bookKey)return
@@ -55,8 +141,10 @@ function paintBooks(ready){
  const set=ready.map(q=>q.nums)
  const priority=['单数双数','波色双选','三头中特','七肖一码','成语平特','平特一肖','二尾定胆','生肖接力','精准大小','六肖六码','七码围城','九肖精选','特尾双杀','波色反打','头尾卡位','合数定位','正码围猎','生肖移位','五肖中特','单双二肖','大小二肖','生肖对冲','绝杀二肖','平特二肖','头数精选','绝杀尾数']
  const list=priority.map(name=>formulas.find(f=>f[0]===name)).filter(Boolean)
- catalog.innerHTML=list.map(([name],i)=>`<a href="#b${i}">${name} ›</a>`).join('')
- books.innerHTML=list.map(([name,calc],i)=>{
+ const extra=tab===0?taiSections:[]
+ const retained=list.map(([name,calc],i)=>['b'+i,name,calc]).filter(([id])=>!extra.some(x=>x[0]===id))
+ catalog.innerHTML=[...extra,...retained].map(([id,name])=>`<a href="#${id}">${name} ›</a>`).join('')
+ books.innerHTML=(tab===0?taiBooks(ready):'')+retained.map(([id,name,calc])=>{
   const lines=[]
   for(let k=0;k<Math.min(ready.length,15);k++){
    const pick=calc(set.slice(k)),r=ready[k-1]
@@ -67,7 +155,7 @@ function paintBooks(ready){
    const period=r?issue(r):tab===0&&ready[0].scheduledAt?'第'+taiIssue(windowFor(0,ready[0].scheduledAt).next).slice(-3)+'期':'第'+String(+ready[0].issue.slice(-3)+1).padStart(3,'0')+'期'
    lines.push(`<div class="bookrow"><span>${period.slice(1)}</span><b>${ok?'<mark>'+pick.t+'</mark>':pick.t}</b><strong>${n? n.z+n.c:'待开'}</strong><i>${r?ok?'准':'错':''}</i></div>`)
   }
-  return `<section class="box" id="b${i}"><h2>${name}<small>澳洲六合彩 · ${games[tab].name}</small></h2>${lines.join('')}</section>`
+  return `<section class="box" id="${id}"><h2>${name}<small>澳洲六合彩 · ${games[tab].name}</small></h2>${lines.join('')}</section>`
  }).join('')
 }
 let shown=tab,view='history'
