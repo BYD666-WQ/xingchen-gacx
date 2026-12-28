@@ -1,4 +1,4 @@
-import {games,parse,animals,attrs,pad} from './data.js?v=au25b'
+import {games,parse,animals,attrs,pad} from './data.js?v=au29'
 import {configure,countdown,taiIssue,windowFor} from './clock.js?v=au25'
 import {formulas} from './rules.js?v=au25'
 import {coast,doors} from './poster.js?v=au25'
@@ -26,7 +26,7 @@ function tick(){
   const c=countdown(i,r?[{...r,time}]:[],now)
   const value=c?(c.pending?'待公布':c.parts.join(':')):'待公布'
   if(i===tab){
-   $('#label').textContent=i===0?'台彩 '+c.label+(c.pending?' 待公布':' 开奖'):name+(c?'开奖倒计时':'开奖')
+   $('#label').textContent=i===0?name+' '+c.label+(c.pending?' 待公布':' 开奖'):name+(c?'开奖倒计时':'开奖')
    $('#count').textContent=value
    $('#slot').textContent=c?(i===0?'每天 17:30 / 22:30':c.label)+'（北京时间）':(r?issue(r)+' 已公布':'首期时间待定')
   }
@@ -43,7 +43,7 @@ function render(){
  paintAtlas();tick()
  if(dialog.open)listRecords()
 }
-// 台彩资料。计算候选只读取上期及更早的已放行记录，判定另取目标期。
+// 澳彩资料。计算候选只读取上期及更早的已放行记录，判定另取目标期。
 
 function taiPairs(id,pairs,period,r){
  const s=r?.s,large=id==='tw-ladder'
@@ -150,7 +150,7 @@ function taiBooks(ready){
  }
  const legend='<div class="tw-key">家禽:牛.马.羊.鸡.狗.猪<br>野兽:鼠.虎.兔.龙.蛇.猴</div>'
  return taiSections.map(([id,title],i)=>'<section class="box tw-book" id="'+id+'"><h2>'+title+
-  '<small>澳洲六合彩 · 台彩</small></h2>'+lines[i].join('')+(id==='tw-home'?legend:'')+'</section>').join('')
+  '<small>澳洲六合彩 · '+games[0].name+'</small></h2>'+lines[i].join('')+(id==='tw-home'?legend:'')+'</section>').join('')
 }
 
 function paintBooks(ready){
@@ -237,7 +237,7 @@ async function refresh(manual=false){
    if(i===3&&!rows[i].length){
     try{rows[i]=parse(3,await get('./mo-snapshot.json'))}catch{}
    }
-   source[i]=rows[i].length?'更新暂不可用，显示上次记录':i===0&&e.message==='404'?'台彩待公布':'暂时无法更新'
+   source[i]=rows[i].length?'更新暂不可用，显示上次记录':i===0&&e.message==='404'?games[0].name+'待公布':'暂时无法更新'
   }
   render()
  }),config,time])

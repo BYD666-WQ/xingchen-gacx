@@ -1,5 +1,5 @@
 export const games=[
- {name:'台彩',url:'/data/tw-draw.json'},
+ {name:'澳彩',url:'/data/tw-draw.json'},
  {name:'新澳',url:'/data/draw.json',rule:'Macau'},
  {name:'香港',url:'/data/draw.json',rule:'HongKong'},
  {name:'澳门',url:'https://hcf.11666611.com/au-data/omlhc9.json'}
