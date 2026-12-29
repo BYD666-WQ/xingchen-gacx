@@ -13,13 +13,31 @@ const issue=r=>r?'第'+r.issue.slice(-3).padStart(3,'0')+'期':''
 function balls(r,mini=false){
  return '<div class="balls">'+r.nums.map((n,i)=>(i===6?(mini?'<button data-reload class="divider" aria-label="刷新开奖号码">刷新</button>':'<strong>+</strong>'):'')+`<span class="ball ${n.color}"><b>${n.c}</b><em>${n.z}</em></span>`).join('')+'</div>'
 }
+// The issue follows Beijing time even when the editor has not submitted a draw.
+// Never insert the pending display into history, statistics or material inputs.
+let dueIssue=''
+function current(i){
+ return i===0 ? rows[0].find(r=>r.issue===dueIssue) : rows[i][0]
+}
+function boardIssue(i){
+ return i===0?'第'+dueIssue.slice(-3)+'期':issue(current(i))
+}
 function strip(i,mini=false){
- const r=rows[i][0]
+ const r=current(i)
+ if(i===0&&!r){
+  const cells=Array.from({length:7},()=>({color:'waiting',c:'?',z:'—'}))
+  return balls({nums:cells},mini)
+ }
  if(r)return balls(r,mini)
  return '<div class="pending">'+(source[i]||'正在读取…')+'</div>'+(mini?'<button class="divider" data-reload>刷新</button>':'')
 }
 function tick(){
  const now=Date.now()
+ if(dueIssue!==taiIssue(windowFor(0,now).prev)){
+  render()
+  if(!document.hidden)refresh()
+  return
+ }
  if(boundary&&now>=boundary)paintAnalysis()
  games.forEach(({name},i)=>{
   const r=rows[i][0],time=r&&Periods.published(r,keys[i])
@@ -30,16 +48,17 @@ function tick(){
    $('#count').textContent=value
    $('#slot').textContent=c?(i===0?'每天 17:30 / 22:30':c.label)+'（北京时间）':(r?issue(r)+' 已公布':'首期时间待定')
   }
-  $('#t'+i).textContent=value
+  $('#t'+i).textContent=i===0&&!current(0)?'待公布':value
   const date=c&&new Date((c.pending?c.prev:c.next)+28800000)
   const next=i===0?taiIssue(c.pending?c.prev:c.next).slice(-3):r&&date?(r.issue.length===7&&+r.issue.slice(0,4)<date.getUTCFullYear()?1:+r.issue.slice(-3)+1):null
   $('#when'+i).textContent=c?(next?'第'+String(next).padStart(3,'0')+'期 · ':'下期 ')+(date.getUTCMonth()+1)+'月'+date.getUTCDate()+'日 星期'+'日一二三四五六'[date.getUTCDay()]+' '+c.label.slice(-5):'下期开奖时间待定'
  })
 }
 function render(){
+ dueIssue=taiIssue(windowFor(0,Date.now()).prev)
  all('#gamebar button').forEach((b,i)=>b.setAttribute('aria-pressed',i===tab))
- $('#draw').innerHTML=`<a href="#history">${issue(rows[tab][0])||(tab===0?'期号待公布':games[tab].name)}<b>往期记录 ›</b></a>`+strip(tab,true)
- $('#overview').innerHTML=games.map((g,i)=>`<article><div class="line9"><span>${g.name}${issue(rows[i][0])||(i===0?' · 期号待公布':'')}</span><time id="t${i}"></time><a data-history="${i}" href="#history">历史记录 ›</a></div>${strip(i)}<div class="line9"><span id="when${i}"></span><button data-reload aria-label="刷新${g.name}">刷新</button></div>${source[i]&&rows[i].length?'<small>'+source[i]+'</small>':''}</article>`).join('')
+ $('#draw').innerHTML=`<a href="#history">${boardIssue(tab)||games[tab].name}<b>往期记录 ›</b></a>`+strip(tab,true)
+ $('#overview').innerHTML=games.map((g,i)=>`<article><div class="line9"><span>${g.name}${boardIssue(i)}</span><time id="t${i}"></time><a data-history="${i}" href="#history">历史记录 ›</a></div>${strip(i)}<div class="line9"><span id="when${i}"></span><button data-reload aria-label="刷新${g.name}">刷新</button></div>${source[i]&&rows[i].length&&current(i)?'<small>'+source[i]+'</small>':''}</article>`).join('')
  paintAtlas();tick()
  if(dialog.open)listRecords()
 }
@@ -143,7 +162,7 @@ function taiBooks(ready){
  const lines=taiSections.map(()=>[])
  for(let k=0;k<Math.min(ready.length,15);k++){
   const r=ready[k-1],next=taiIssue(windowFor(0,ready[k].scheduledAt).next)
-  if(r&&r.issue!==next)continue
+  if(r?r.issue!==next:next<dueIssue)continue
   const prior=ready.slice(k,k+5).map(q=>q.nums)
   const picks=taiPicks(prior,+next.slice(0,4))
   taiSections.forEach((section,i)=>lines[i].push(taiLine(section,picks[section[0]],next.slice(-3)+'期',r)))
@@ -154,7 +173,7 @@ function taiBooks(ready){
 }
 
 function paintBooks(ready){
- const key=[tab,showAll,ready.map(q=>q.issue+q.nums.map(n=>n.c).join('')).join('|')].join('/')
+ const key=[tab,showAll,dueIssue,ready.map(q=>q.issue+q.nums.map(n=>n.c).join('')).join('|')].join('/')
  if(key===bookKey)return
  bookKey=key
  $('#bookTitle').textContent=games[tab].name+' '+issue(ready[0])
@@ -171,6 +190,10 @@ function paintBooks(ready){
  books.innerHTML=(tab===0?taiBooks(ready):'')+retained.map(([id,name,calc])=>{
   const lines=[]
   for(let k=0;k<Math.min(ready.length,15);k++){
+   if(tab===0){
+    const target=taiIssue(windowFor(0,ready[k].scheduledAt).next)
+    if(k?target!==ready[k-1].issue:target<dueIssue)continue
+   }
    const pick=calc(set.slice(k)),r=ready[k-1]
    const ok=r&&pick.hit(r.s,r.nums)
    if(r&&!ok&&!showAll)continue
@@ -342,7 +365,7 @@ function paintAnalysis(){
  const p=Periods.split(rows[tab],tab),r=p.ready[0]
  boundary=p.waiting?p.when:0
  paintBooks(p.ready)
- $('#stage').textContent=rows[tab].length?'第'+p.label+' · '+p.status:games[tab].name+' · 待公布'
+ $('#stage').textContent=tab===0&&!current(0)?boardIssue(0)+' · 待公布':rows[tab].length?'第'+p.label+' · '+p.status:games[tab].name+' · 待公布'
  if(!r){$('#analysis').innerHTML='<p>'+(rows[tab].length?'等待首期资料公布':busy?'正在读取开奖…':'暂无已公布资料')+'</p>';return}
  const ratio=(k,v)=>{const count=r.nums.filter(n=>n[k]===v).length;return count+' : '+(7-count)}
  const a=r.s, stats=[['七码和值',r.nums.reduce((t,n)=>t+Number(n.c),0)],['大小比',ratio('size','大')],['单双比',ratio('odd','单')],['特码合数',a.sum]]
