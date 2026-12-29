@@ -1,17 +1,28 @@
-import {games,parse,animals,attrs,pad} from './data.js?v=au29'
-import {configure,countdown,taiIssue,windowFor} from './clock.js?v=au25'
+import {games,parse,animals,attrs,pad} from './data5.js?v=2'
+import {configure,countdown,taiIssue,windowFor} from './clock5.js'
+import {XG26} from './xg5.js'
 import {formulas} from './rules.js?v=au25'
 import {coast,doors} from './poster.js?v=au25'
 const $=sel=>document.querySelector(sel), all=sel=>Array.from(document.querySelectorAll(sel))
-const keys=['tw','xa','hk','mo'],rows=games.map(()=>[]),source=games.map(()=>''),params=new URLSearchParams(location.search)
-let busy=false,tab=Math.max(0,keys.indexOf(params.get('game'))),showAll=false,stop=false,toastId,bookKey='',lastY=0
+// Feed indexes are stable. Macau stays in the overview and record viewer.
+const XG=4, tabs=[0,XG,1,2], overview=[...tabs,3]
+const keys=['tw','xa','hk','mo','xg'],rows=games.map(()=>[]),source=games.map(()=>''),params=new URLSearchParams(location.search)
+let busy=false,tab=tabs.find(i=>keys[i]===params.get('game'))??0,showAll=false,stop=false,toastId,bookKey='',lastY=0
 const dialog=$('#records')
 $('#coast').innerHTML=coast
 $('#doors').innerHTML=doors
-$('#gamebar').innerHTML=games.map((g,i)=>`<button data-i="${i}">${emblem(i).replace('crest',i%2?'crest lotus':'crest')}${g.name}</button>`).join('')
+$('#gamebar').innerHTML=tabs.map(i=>`<button data-i="${i}">${emblem(i).replace('crest',i%2?'crest lotus':'crest')}${games[i].name}</button>`).join('')
 const issue=r=>r?'第'+r.issue.slice(-3).padStart(3,'0')+'期':''
 function balls(r,mini=false){
  return '<div class="balls">'+r.nums.map((n,i)=>(i===6?(mini?'<button data-reload class="divider" aria-label="刷新开奖号码">刷新</button>':'<strong>+</strong>'):'')+`<span class="ball ${n.color}"><b>${n.c}</b><em>${n.z}</em></span>`).join('')+'</div>'
+}
+function revealed(){
+ const r=rows[XG][0]
+ return r?XG26.count(r.issue,r.time):7
+}
+// No statistics or records for a still-revealing draw.
+function completed(i){
+ return i===XG&&revealed()<7?rows[i].slice(1):rows[i]
 }
 // The issue follows Beijing time even when the editor has not submitted a draw.
 // Never insert the pending display into history, statistics or material inputs.
@@ -28,7 +39,7 @@ function strip(i,mini=false){
   const cells=Array.from({length:7},()=>({color:'waiting',c:'?',z:'—'}))
   return balls({nums:cells},mini)
  }
- if(r)return balls(r,mini)
+ if(r)return balls(i===XG?{nums:XG26.view(r.nums,revealed())}:r,mini)
  return '<div class="pending">'+(source[i]||'正在读取…')+'</div>'+(mini?'<button class="divider" data-reload>刷新</button>':'')
 }
 function tick(){
@@ -56,9 +67,9 @@ function tick(){
 }
 function render(){
  dueIssue=taiIssue(windowFor(0,Date.now()).prev)
- all('#gamebar button').forEach((b,i)=>b.setAttribute('aria-pressed',i===tab))
+ all('#gamebar button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.i)===tab))
  $('#draw').innerHTML=`<a href="#history">${boardIssue(tab)||games[tab].name}<b>往期记录 ›</b></a>`+strip(tab,true)
- $('#overview').innerHTML=games.map((g,i)=>`<article><div class="line9"><span>${g.name}${boardIssue(i)}</span><time id="t${i}"></time><a data-history="${i}" href="#history">历史记录 ›</a></div>${strip(i)}<div class="line9"><span id="when${i}"></span><button data-reload aria-label="刷新${g.name}">刷新</button></div>${source[i]&&rows[i].length&&current(i)?'<small>'+source[i]+'</small>':''}</article>`).join('')
+ $('#overview').innerHTML=overview.map(i=>`<article><div class="line9"><span>${games[i].name}${boardIssue(i)}</span><time id="t${i}"></time><a data-history="${i}" href="#history">历史记录 ›</a></div>${strip(i)}<div class="line9"><span id="when${i}"></span><button data-reload aria-label="刷新${games[i].name}">刷新</button></div>${source[i]&&rows[i].length&&current(i)?'<small>'+source[i]+'</small>':''}</article>`).join('')
  paintAtlas();tick()
  if(dialog.open)listRecords()
 }
@@ -211,7 +222,7 @@ function stamp(r){
  return '<small class="slotInfo">'+pretty(r.time)+'</small>'
 }
 function listRecords(){
- const data=rows[shown]
+ const data=completed(shown)
  $('#records h2 span').textContent=games[shown].name+' · '+({history:'历史开奖',trend:'走势统计',stats:'号码统计'})[view]
  all('#records nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+view))
  let t=''
@@ -244,14 +255,15 @@ async function refresh(manual=false){
  busy=true
  if(manual)message('刷新中…')
  const request=get(root+games[1].url)
- const reads=[get('https://hcf.11666611.com/au-data/tw-draw.json'),request,request,get(games[3].url)]
- const config=get(root+'/data/site-config.json').then(configure).catch(()=>{})
+ const config=get(root+'/data/site-config.json').then(s=>{configure(s);XG26.apply(s)}).catch(()=>{})
+ const xg=Promise.all([get(root+games[XG].url),config]).then(([feed])=>feed)
+ const reads=[get(games[0].url),request,request,get(games[3].url),xg]
  const time=Periods.sync()
  await Promise.all([...reads.map(async(p,i)=>{
   try{
    const data=await p,a=parse(i,data)
    if(i===0&&data.game&&data.game!=='tw')throw Error('game')
-   if(!a.length&&(i!==0||!Array.isArray(data.history)||data.history.length>0&&rows[i].length))throw Error('invalid')
+   if(!a.length&&i!==XG&&(i!==0||!Array.isArray(data.history)||data.history.length>0&&rows[i].length))throw Error('invalid')
    rows[i]=a;source[i]=a.length?'':'待公布'
   }catch(e){
    if(i===3){
@@ -309,7 +321,7 @@ export function emblem(i){
  return '<svg class="crest" aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15"/><circle cx="16" cy="16" r="13" fill="none" stroke="#ffe995" stroke-width="1"/><g fill="white">'+(i%2?lotus:petals+'<circle cx="16" cy="16" r="3" fill="#ffe033"/>')+'</g></svg>'
 }
 const Periods=(function(){
- const delay=5*3600000,keys=['tw','xa','hk','mo']
+ const delay=5*3600000
  let clock={},busy=null
  function sync(){
   if(busy)return busy
@@ -372,7 +384,7 @@ function paintAnalysis(){
  $('#analysis').innerHTML=`<div class="reveal">${face(a.z)}<div><strong>${games[tab].name} · ${issue(r)} 特码</strong><div><b>${a.c}</b> ${a.z} / ${a.color}波</div></div><div class="badge"><strong>${a.size}${a.odd}</strong>${a.head}头 · ${a.tail}尾</div></div><div class="metrics">${stats.map(([name,v])=>'<div>'+name+'<b>'+v+'</b></div>').join('')}</div>`
 }
 function paintSigns(){
- const recent=rows[tab].slice(0,30).filter(r=>r.s.z!=='—')
+ const recent=completed(tab).slice(0,30).filter(r=>r.s.z!=='—')
  const z=choices[tab].z||recent[0]?.s.z
  $('#signCount').textContent=recent.length?'近 '+recent.length+' 期 · 特码出现次数':'暂无生肖记录'
  for(const b of document.querySelectorAll('#signs button')){
@@ -383,7 +395,7 @@ function paintSigns(){
  $('#hits').innerHTML=z?'<strong>'+z+'肖</strong>'+(hits.map(r=>`<span>${issue(r)} <b class="${r.s.color}">${r.s.c}</b></span>`).join('')||(recent.length?'所列期次中未出现':'暂无记录')):'暂无记录'
 }
 function paintNumber(){
- const n=attrs(choices[tab].n),list=rows[tab]
+ const n=attrs(choices[tab].n),list=completed(tab)
  const count=list.filter(r=>r.nums.some(q=>q.c===n.c)).length
  for(const b of document.querySelectorAll('#numbers button')) b.setAttribute('aria-pressed',Number(b.dataset.num)===choices[tab].n)
  $('#detail').innerHTML=`<b class="${n.color}">${n.c} · ${n.color}波</b>　${n.size}${n.odd}　${n.head}头${n.tail}尾　合数 ${n.sum}<small>点选号码查阅 · ${list.length?'在现有 '+list.length+' 期中出现 '+count+' 次':'暂无开奖记录'}</small>`
@@ -393,5 +405,6 @@ $('#signs').onclick=e=>{const b=e.target.closest('button');if(b){choices[tab].z=
 $('#numbers').onclick=e=>{const b=e.target.closest('button');if(b){choices[tab].n=Number(b.dataset.num);paintNumber()}}
 
 
-render();scrollState();refresh();setInterval(tick,1000);setInterval(()=>{if(!document.hidden)refresh()},30000);if(location.hash==='#history')openRecords('history',tab);
+XG26.watch(render,refresh)
+render();scrollState();refresh();setInterval(tick,1000);setInterval(()=>{if(!document.hidden)refresh()},30000);if(location.hash==='#history')openRecords('history',params.get('game')==='mo'?3:tab);
 
