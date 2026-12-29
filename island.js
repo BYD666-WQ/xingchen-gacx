@@ -197,7 +197,7 @@ function paintBooks(ready){
  const list=priority.map(name=>formulas.find(f=>f[0]===name)).filter(Boolean)
  const extra=tab===0?taiSections:[]
  const retained=list.map(([name,calc],i)=>['b'+i,name,calc]).filter(([id])=>!extra.some(x=>x[0]===id))
- catalog.innerHTML=[...extra,...retained].map(([id,name])=>`<a href="#${id}">${name} ›</a>`).join('')
+ catalog.replaceChildren()
  books.innerHTML=(tab===0?taiBooks(ready):'')+retained.map(([id,name,calc])=>{
   const lines=[]
   for(let k=0;k<Math.min(ready.length,15);k++){
