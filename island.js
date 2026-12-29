@@ -149,7 +149,7 @@ function taiLine(section,values,period,r){
   else index=values.indexOf(seven?String(special.tail):special.head+'头')
  }
  const hit=index>=0,miss=r&&!hit
- if(miss&&!showAll&&(verdict==='准'||verdict==='中'))return ''
+ if(miss&&!showAll)return ''
  const text=values.map((v,i)=>{
   const marked=i===index?'<mark>'+v+'</mark>':v
   return combo&&i===0?marked+'+':marked
