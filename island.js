@@ -452,6 +452,75 @@ const Layout=(()=>{
 })()
 
 // Manual Taiwan materials are independent of the draw refresh and other games.
+// Archived rows retain the imported markup. New manual entries use the same
+// section structure without deriving any result from the drawing feed.
+function auRow(b,r){
+ const {el}=Layout
+ const id=b.id,period=r.issue||'',state=r.state||'',result=r.result||''
+ const hit=['准','中','对'].includes(state),miss=['错','未中'].includes(state)
+ const fallback=()=>Layout.row(b.style,r)
+ if(!b.original||b.style!==b.original)return fallback()
+ const names={'tw-home':'家野',b5:'平特一肖','tw-five':'五肖五码','tw-tail':'平特一尾','tw-sign':'平特一肖','tw-odd':'单双','tw-seven':'七尾中特',b2:'三头中特'}
+ const body=r.body.trim()
+ const block=el('div','tw-line')
+ block.dataset.state=hit?'hit':miss?'miss':'pending'
+ const text=body.replace(/^(?:【([\s\S]*)】|\{([\s\S]*)\})$/,(_,x,y)=>x??y)
+ const bits=text.split(/[\s、,，.。]+/u).filter(Boolean)
+ const match=result.match(/([鼠牛虎兔龙蛇马羊猴鸡狗猪])(\d{2})/)
+ const add=(parent,v,marked)=>parent.append(marked?el('mark','',v):document.createTextNode(v))
+ const out=el('span','tw-result')
+ if(match){
+  out.append(result.slice(0,match.index),el('strong','',match[0]),result.slice(match.index+match[0].length))
+ }else out.append(result)
+ if(state&&result!==state)out.append(state)
+ if(id==='tw-six'){
+  block.className='tw-pairs'
+  const center=el('b','')
+  bits.forEach((v,i)=>{
+   if(i)center.append(i===3?el('br',''):'.')
+   if(hit&&match&&v[0]===match[1]){
+    add(center,v[0],true);add(center,v.slice(1),v===match[0])
+   }else center.append(v)
+  })
+  out.className=''
+  block.append(el('span','',period),center,out)
+ }else if(id==='tw-ladder'){
+  const lines=body.split('\n')
+  const tiers=lines.slice(0,3).map(s=>s.match(/^([七五三]肖[:：]?)\s*(\S+)\s+([⑦⑤③]码[:：]?)\s*(\S+)$/))
+  if(lines.length!==4||tiers.some(v=>!v))return fallback()
+  block.className='tw-pairs'
+  for(const [,z,a,m,c] of tiers){
+   const row=el('div','tier'),left=el('span','',z),right=el('span','',m)
+   left.append(el('b','',a));right.append(el('b','',c));row.append(left,right);block.append(row)
+  }
+  const end=el('div','choice',period+' 精选一肖一码')
+  end.append(el('b','',lines[3]),out.textContent);block.append(end)
+ }else if(Object.hasOwn(names,id)){
+  const pick=el('b','tw-pick'),seven=id==='tw-seven',five=id==='tw-five'
+  block.append(el('span','',(period?period+':':'')+names[id]))
+  pick.append(seven?'{':'【')
+  const inner=miss&&(five||id==='tw-tail')?el('s',''):pick
+  if(five){
+   bits.forEach((v,i)=>{if(i)inner.append(' ');add(inner,v,hit&&match&&v[0]===match[1])})
+  }else if(hit&&match&&(seven||id==='b2')){
+   const value=seven?match[2][1]:match[2][0]+'头'
+   for(const v of text.split(seven?/(\d)/:/(\d头)/))add(inner,v,v===value)
+  }else add(inner,text,hit&&['b5','tw-sign','tw-tail'].includes(id))
+  if(inner!==pick)pick.append(inner)
+  pick.append(seven?'}':'】')
+  if(five){
+   const seal=el('i','','中');seal.setAttribute('aria-hidden','true')
+   block.append(seal,out,pick)
+  }else block.append(pick,out)
+ }else if(/^b\d+$/.test(id)){
+  block.className='bookrow'
+  const center=el('b','')
+  add(center,body,hit)
+  block.append(el('span','',period),center,el('strong','',result||(state==='待开'?state:'')),el('i','',state==='待开'?'':state))
+ }else return fallback()
+ return block
+}
+
 const manualBooks=(()=>{
  const {el}=Layout
  let data=null,error=false,key='',loading=false,stamp=0
@@ -488,7 +557,7 @@ const manualBooks=(()=>{
      const old=original(r.legacy)
      old.dataset.state=['未中','错'].includes(r.state)?'miss':r.state==='待开'?'pending':'hit'
      section.append(old)
-    }else section.append(Layout.row(b.style,r))
+    }else section.append(auRow(b,r))
    }
    if(section.children.length===1)section.append(el('p','empty','本栏暂无命中记录'))
    if(b.id==='tw-home')section.append(el('div','tw-key','家禽 牛马羊鸡狗猪　野兽 鼠虎兔龙蛇猴'))
