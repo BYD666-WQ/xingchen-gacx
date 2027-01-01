@@ -251,6 +251,7 @@ async function get(url){
 }
 const root='https://789012.com'
 async function refresh(manual=false){
+ manualBooks.load(manual)
  if(busy)return
  busy=true
  if(manual)message('刷新中…')
@@ -281,7 +282,7 @@ async function refresh(manual=false){
 }
 $('#gamebar').onclick=e=>{
  const b=e.target.closest('button');if(!b)return
- tab=Number(b.dataset.i);try{history.replaceState(null,'','?game='+keys[tab])}catch{}render()
+ tab=Number(b.dataset.i);if(tab===0)manualBooks.load();try{history.replaceState(null,'','?game='+keys[tab])}catch{}render()
  window.scrollTo({top:0,behavior:'instant'})
 }
 $('#records h2 button').onclick=()=>dialog.close()
@@ -376,7 +377,8 @@ let boundary=0
 function paintAnalysis(){
  const p=Periods.split(rows[tab],tab),r=p.ready[0]
  boundary=p.waiting?p.when:0
- paintBooks(p.ready)
+ manualBooks.paint()
+ if(tab!==0)paintBooks(p.ready)
  $('#stage').textContent=tab===0&&!current(0)?boardIssue(0)+' · 待公布':rows[tab].length?'第'+p.label+' · '+p.status:games[tab].name+' · 待公布'
  if(!r){$('#analysis').innerHTML='<p>'+(rows[tab].length?'等待首期资料公布':busy?'正在读取开奖…':'暂无已公布资料')+'</p>';return}
  const ratio=(k,v)=>{const count=r.nums.filter(n=>n[k]===v).length;return count+' : '+(7-count)}
@@ -403,6 +405,109 @@ function paintNumber(){
 function paintAtlas(){paintAnalysis();paintSigns();paintNumber()}
 $('#signs').onclick=e=>{const b=e.target.closest('button');if(b){choices[tab].z=b.dataset.sign;paintSigns()}}
 $('#numbers').onclick=e=>{const b=e.target.closest('button');if(b){choices[tab].n=Number(b.dataset.num);paintNumber()}}
+
+
+const isAU=true
+const Layout=(()=>{
+ const samples={
+  line:['经典横排','单数双数','双数 + 鸡兔'],
+  seal:['红字黄标','平特一肖','【虎虎虎】'],
+  gold:['金底大字','七尾中特','0 1 2 4 5 6 8'],
+  duo:['左右对照','家野对照','家禽 牛马羊鸡狗猪\n野兽 鼠虎兔龙蛇猴'],
+  six:['六肖双行','六肖对照','羊36 鼠43 狗21 猴23 鸡22 龙15'],
+  ladder:['分层对照','精选一肖一码','七肖 羊猴马蛇鸡龙虎\n五肖 羊猴马蛇鸡\n三肖 羊猴马'],
+  chips:['彩色圆签','五肖五码','猴11 虎17 鸡10 牛18 猪08'],
+  grid:['蓝框宫格','头尾对照','一头 二头 三头 四头'],
+  verse:['诗句居中','生肖诗','月上柳梢头\n人约黄昏后'],
+  note:['自由段落','本期资料','可自由填写多行文字\n保留换行和段落']
+ }
+ function el(tag,cls,str){
+  const e=document.createElement(tag)
+  if(cls)e.className=cls
+  if(str!=null)e.textContent=str
+  return e
+ }
+ function row(style,r){
+  const item=el('div','manualRow mr-'+style)
+  const meta=el('div','mr-meta')
+  if(r.issue)meta.append(el('span','mr-period',r.issue))
+  const body=el('div','mr-text')
+  const out=el('div','mr-out',r.result)
+  if(r.state)out.append(el('span','mr-status',r.state))
+  const parts=['six','chips','grid'].includes(style)?r.body.trim().split(/[\s、,，.。]+/u):['duo','ladder'].includes(style)?r.body.split('\n'):null
+  if(parts)for(const s of parts.filter(Boolean))body.append(el('span','mr-unit',s))
+  else for(const s of r.body.split(/(【[^【】\n]+】)/u))body.append(s.startsWith('【')&&s.endsWith('】')?el('mark','',s):document.createTextNode(s))
+  if(['line','gold','seal'].includes(style)){
+   if(r.issue)item.append(meta)
+   item.append(body)
+   if(out.textContent)item.append(out)
+  }else{
+   if(out.textContent)meta.append(out)
+   if(meta.childElementCount)item.append(meta)
+   item.append(body)
+  }
+  return item
+ }
+ return {samples,row,el}
+})()
+
+// Manual Taiwan materials are independent of the draw refresh and other games.
+const manualBooks=(()=>{
+ const {el}=Layout
+ let data=null,error=false,key='',loading=false,stamp=0
+ function original([tag,cls,children]){
+  const n=el(['div','span','i','b','mark','s','strong','br'].includes(tag)?tag:'span',cls)
+  for(const child of children)n.append(typeof child==='string'?document.createTextNode(child):original(child))
+  return n
+ }
+ function paint(){
+  const shown=tab===0,version=[shown,data?.version,error,showAll].join('/')
+  if(version===key)return
+  key=version
+  const catalog=$('#catalog'),books=$('#books'),filters=$('#filters')
+  if(!shown){
+   if(isAU){bookKey='';return}
+   filters.style.display='none';catalog.replaceChildren(el('p','empty','资料待公布'));books.replaceChildren()
+   return
+  }
+  const blocks=data?.blocks||[]
+  $('#bookTitle').textContent=games[0].name
+  filters.style.display=blocks.some(b=>b.rows.some(r=>['准','中','对','错','未中'].includes(r.state)))?'grid':'none'
+  all('#filters button').forEach(b=>b.setAttribute('aria-pressed',showAll===(b.dataset.view==='all')))
+  catalog.replaceChildren();books.replaceChildren()
+  if(!blocks.length)catalog.append(el('p','empty',data?'资料待公布':error?'资料暂时无法读取':'正在读取资料…'))
+  for(const b of blocks){
+   const section=el('section','box manualBook'+(isAU&&/^(tw-|b5$|b2$)/.test(b.id)?' tw-book':''))
+   section.id=b.id
+   const title=el('h2','')
+   title.append(el('span','',b.title),el('small','',(isAU?'澳洲六合彩':'王中王')+' · '+games[0].name))
+   section.append(title)
+   for(const r of b.rows){
+    if(!showAll&&['错','未中'].includes(r.state))continue
+    if(isAU&&r.legacy&&b.style===b.original){
+     const old=original(r.legacy)
+     old.dataset.state=['未中','错'].includes(r.state)?'miss':r.state==='待开'?'pending':'hit'
+     section.append(old)
+    }else section.append(Layout.row(b.style,r))
+   }
+   if(section.children.length===1)section.append(el('p','empty','本栏暂无命中记录'))
+   if(b.id==='tw-home')section.append(el('div','tw-key','家禽 牛马羊鸡狗猪　野兽 鼠虎兔龙蛇猴'))
+   books.append(section)
+  }
+ }
+ async function load(force=false){
+  if(loading||document.hidden||(!force&&(tab!==0||Date.now()-stamp<25000)))return
+  loading=true;stamp=Date.now()
+  try{
+   const d=await get('https://hcf.11666611.com/au-data/tw-books.json?t='+stamp)
+   if(!Array.isArray(d.blocks)||!Number.isInteger(d.version))throw Error()
+   if(!data||d.version>=data.version)data=d
+   error=false
+  }catch{error=true}
+  finally{loading=false;if(tab===0)paint()}
+ }
+ return {load,paint}
+})()
 
 
 XG26.watch(render,refresh)
