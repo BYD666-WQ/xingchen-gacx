@@ -61,7 +61,7 @@ function tick(){
   }
   $('#t'+i).textContent=i===0&&!current(0)?'待公布':value
   const date=c&&new Date((c.pending?c.prev:c.next)+28800000)
-  const next=i===0?taiIssue(c.pending?c.prev:c.next).slice(-3):r&&date?(r.issue.length===7&&+r.issue.slice(0,4)<date.getUTCFullYear()?1:+r.issue.slice(-3)+1):null
+  const next=i===0?taiIssue(c.pending?c.prev:c.next).slice(-3):r&&date?((r.issue.length===7?+r.issue.slice(0,4):r.time?new Date(r.time+28800000).getUTCFullYear():0)<date.getUTCFullYear()&&!!(r.time||r.issue.length===7)?1:+r.issue.slice(-3)+1):null
   $('#when'+i).textContent=c?(next?'第'+String(next).padStart(3,'0')+'期 · ':'下期 ')+(date.getUTCMonth()+1)+'月'+date.getUTCDate()+'日 星期'+'日一二三四五六'[date.getUTCDay()]+' '+c.label.slice(-5):'下期开奖时间待定'
  })
 }
@@ -210,7 +210,7 @@ function paintBooks(ready){
    if(r&&!ok&&!showAll)continue
    const found=ok&&/平特|尾定胆/.test(name)?r.nums.find(n=>pick.hit(n,[n])):null
    const n=found||r?.s
-   const period=r?issue(r):tab===0&&ready[0].scheduledAt?'第'+taiIssue(windowFor(0,ready[0].scheduledAt).next).slice(-3)+'期':'第'+String(+ready[0].issue.slice(-3)+1).padStart(3,'0')+'期'
+   const period=r?issue(r):tab===0&&ready[0].scheduledAt?'第'+taiIssue(windowFor(0,ready[0].scheduledAt).next).slice(-3)+'期':'第'+String(new Date((ready[0].time||0)+28800000+86400000).toISOString().slice(5,10)==='01-01'?1:+ready[0].issue.slice(-3)+1).padStart(3,'0')+'期'
    lines.push(`<div class="bookrow"><span>${period.slice(1)}</span><b>${ok?'<mark>'+pick.t+'</mark>':pick.t}</b><strong>${n? n.z+n.c:'待开'}</strong><i>${r?ok?'准':'错':''}</i></div>`)
   }
   return `<section class="box" id="${id}"><h2>${name}<small>澳洲六合彩 · ${games[tab].name}</small></h2>${lines.join('')}</section>`
@@ -348,7 +348,7 @@ const Periods=(function(){
   }
   const last=rows[0],start=last&&published(last,key)
   const waiting=!!last&&(!start||now<start+delay)
-  const next=last?(waiting?+last.issue:key==='tw'&&last.scheduledAt?+taiIssue(windowFor(0,last.scheduledAt).next):+last.issue+1):0
+  const next=last?(waiting?+last.issue:key==='tw'&&last.scheduledAt?+taiIssue(windowFor(0,last.scheduledAt).next):(/^(xg|xa|hk|mo)$/.test(key)&&new Date((last.time||start||0)+28800000+86400000).toISOString().slice(5,10)==='01-01'?1:+last.issue+1)):0
   const label=next?String(next).slice(-3).padStart(3,'0')+'期':'下期'
   const until=start?new Date(start+delay+28800000).toISOString():''
   const status=waiting?(until?until.slice(5,10)+' '+until.slice(11,16)+' 公布':'等待核对时间'):'待开'
