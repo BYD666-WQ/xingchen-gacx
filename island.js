@@ -242,6 +242,14 @@ function openRecords(mode,i){
 }
 function message(t){clearTimeout(toastId);$('#msg').textContent=t;toastId=setTimeout(()=>$('#msg').textContent='',2800)}
 async function get(url){
+ try{return await fetchData(url)}
+ catch(e){
+  if(document.hidden||!url.startsWith('https://hcf.11666611.com/au-data/'))throw e
+  await new Promise(resolve=>setTimeout(resolve,350))
+  return fetchData(url)
+ }
+}
+async function fetchData(url){
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8500)
  try{
   const r=await fetch(url,{cache:'no-store',signal:ctrl.signal})
