@@ -539,7 +539,7 @@ const manualBooks=(()=>{
    filters.style.display='none';catalog.replaceChildren(el('p','empty','资料待公布'));books.replaceChildren()
    return
   }
-  const blocks=data?.blocks||[]
+  const blocks=(data?.blocks||[]).filter(b=>!['六肖六码','二尾定胆','生肖接力','头尾卡位','合数定位','正码围猎','生肖移位','五肖中特'].includes(b.title.trim()))
   $('#bookTitle').textContent=games[0].name
   filters.style.display=blocks.some(b=>b.rows.some(r=>['准','中','对','错','未中'].includes(r.state)))?'grid':'none'
   all('#filters button').forEach(b=>b.setAttribute('aria-pressed',showAll===(b.dataset.view==='all')))
